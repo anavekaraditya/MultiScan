@@ -21,7 +21,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/multiscan_logo.png
+    - assets/multiscan_barcode_wordmark.png
   config:
     enable-swift-package-manager: false
     enable-lldb-debugging: false

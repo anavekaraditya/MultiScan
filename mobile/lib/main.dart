@@ -9,8 +9,11 @@ import 'package:image_picker/image_picker.dart';
 import 'services/scan_store.dart';
 import 'services/dashboard_sync_service.dart';
 import 'services/vision_scanner_service.dart';
+import 'theme/ms_theme.dart';
 
 void main() => runApp(const MultiScanApp());
+
+const _wordmarkAsset = 'assets/multiscan_barcode_wordmark.png';
 
 enum CellStatus { accepted, retake, review }
 
@@ -37,7 +40,7 @@ List<DemoCell> buildDemoCells() => List.generate(15, (index) {
 class MultiScanApp extends StatelessWidget {
   const MultiScanApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(title: 'MultiScan', debugShowCheckedModeBanner: false, theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff2d679d)), useMaterial3: true, scaffoldBackgroundColor: Colors.white), home: const _SplashGate());
+  Widget build(BuildContext context) => MaterialApp(title: 'MultiScan', debugShowCheckedModeBanner: false, theme: MS.theme(), home: const _SplashGate());
 }
 
 class _SplashGate extends StatefulWidget {
@@ -50,10 +53,30 @@ class _SplashGateState extends State<_SplashGate> {
   @override
   void initState() {
     super.initState();
-    Timer(const Duration(milliseconds: 650), () { if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AppShell())); });
+    Timer(const Duration(milliseconds: 650), () {
+      if (mounted) Navigator.of(context).pushReplacement(PageRouteBuilder(transitionDuration: const Duration(milliseconds: 420), pageBuilder: (_, __, ___) => const AppShell(), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic), child: child)));
+    });
   }
+
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: const Color(0xff061b42), body: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Image.asset('assets/multiscan_logo.png', width: 210, height: 210, fit: BoxFit.contain), const SizedBox(height: 18), const Text('MultiScan', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700))])));
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: MS.ink,
+        body: Center(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Image.asset(
+              _wordmarkAsset,
+              width: 140,
+              height: 89,
+              fit: BoxFit.contain,
+              color: MS.surface,
+              colorBlendMode: BlendMode.srcIn,
+              semanticLabel: 'MultiScan',
+            ),
+            const SizedBox(height: 20),
+            const Text('IMEI capture', style: TextStyle(color: Color(0xffa1a1a8), fontSize: 14)),
+          ]),
+        ),
+      );
 }
 
 class AppShell extends StatefulWidget {
@@ -111,11 +134,10 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Row(children: [
-          Icon(unresolvedCount == 0 ? Icons.verified_rounded : Icons.fact_check_outlined, color: Colors.white),
+          Icon(unresolvedCount == 0 ? Icons.verified_rounded : Icons.fact_check_outlined, color: unresolvedCount == 0 ? const Color(0xff7fd8a6) : const Color(0xffffc46b), size: 20),
           const SizedBox(width: 10),
           Expanded(child: Text(unresolvedCount == 0 ? '$acceptedCount devices verified.' : '$acceptedCount verified · $unresolvedCount need review.')),
         ]),
-        behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
       ));
     });
@@ -159,7 +181,7 @@ class _AppShellState extends State<AppShell> {
     }
   }
   @override
-  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: HomePage(dashboardLinked: dashboardLinked, connectingDashboard: connectingDashboard, currentSessionDevices: currentSessionDevices, totalDevicesScanned: totalDevicesScanned, recentScans: recentScans, onConnectDashboard: connectDashboard, onScan: openCapture)));
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: Scaffold(body: SafeArea(bottom: false, child: HomePage(dashboardLinked: dashboardLinked, connectingDashboard: connectingDashboard, currentSessionDevices: currentSessionDevices, totalDevicesScanned: totalDevicesScanned, recentScans: recentScans, onConnectDashboard: connectDashboard, onScan: openCapture))));
 }
 
 class _DashboardConnectDialog extends StatefulWidget {
@@ -181,11 +203,19 @@ class _DashboardConnectDialogState extends State<_DashboardConnectDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Connect laptop dashboard'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Enter the code shown on the laptop dashboard.', style: TextStyle(color: Color(0xff505565))),
-          const SizedBox(height: 14),
-          TextField(controller: codeController, autofocus: true, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Session code', hintText: 'ABC123')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Enter the code shown on the laptop dashboard.'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: codeController,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            textCapitalization: TextCapitalization.characters,
+            style: const TextStyle(fontFamily: MS.mono, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 6, color: MS.ink),
+            decoration: const InputDecoration(hintText: 'ABC123'),
+          ),
         ]),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.of(context).pop(codeController.text), child: const Text('Connect')),
@@ -202,119 +232,191 @@ class HomePage extends StatelessWidget {
   final List<StoredScanSummary> recentScans;
   final VoidCallback onConnectDashboard;
   final VoidCallback onScan;
+
   @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 20),
-              children: [
-                Container(
-                  height: 300,
-                  padding: const EdgeInsets.fromLTRB(34, 34, 34, 0),
-                  decoration: const BoxDecoration(color: Color(0xffe3f1f6), borderRadius: BorderRadius.vertical(bottom: Radius.circular(44))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Hi Deepali,', style: TextStyle(fontSize: 17, color: Colors.black54)),
-                    const SizedBox(height: 6),
-                    const Text('Ready to scan?', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Center(child: Column(children: [
-                      const Text('Devices Scanned', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      TweenAnimationBuilder<int>(
-                        tween: IntTween(begin: 0, end: currentSessionDevices),
-                        duration: const Duration(milliseconds: 520),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, value, __) => Text('$value', style: const TextStyle(fontSize: 58, fontWeight: FontWeight.w500)),
-                      ),
-                    ])),
-                    const SizedBox(height: 14),
-                  ]),
-                ),
-                Transform.translate(offset: const Offset(0, -22), child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9), decoration: BoxDecoration(color: const Color(0xff326ca5), borderRadius: BorderRadius.circular(20)), child: const Text('Current Session', style: TextStyle(color: Colors.white, fontSize: 12))))),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
-                  child: Column(children: [
-                    Center(
-                      child: FilledButton.icon(
-                        onPressed: onScan,
-                        icon: const Icon(Icons.qr_code_scanner),
-                        label: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                          child: Text('Scan tray', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
+  Widget build(BuildContext context) => Column(children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Image.asset(
+                      _wordmarkAsset,
+                      width: 50,
+                      height: 32,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'MultiScan',
                     ),
-                    const SizedBox(height: 28),
-                    Row(children: [
-                      Expanded(child: _InfoCard(title: 'Laptop Dashboard', child: InkWell(onTap: onConnectDashboard, borderRadius: BorderRadius.circular(8), child: Row(children: [Icon(dashboardLinked ? Icons.laptop_mac : Icons.link_off, color: dashboardLinked ? const Color(0xff23739a) : const Color(0xff606575), size: 25), const SizedBox(width: 10), Expanded(child: Text(connectingDashboard ? 'Connecting…' : dashboardLinked ? 'Dashboard connected' : 'Tap to connect', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)))])))),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: _InfoCard(
-                          title: 'Total Devices Scanned',
-                          child: Text(
-                            '$totalDevicesScanned',
-                            style: const TextStyle(fontSize: 32, color: Color(0xff23739a)),
-                          ),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 28),
-                    const Row(children: [Text('Recent Activity', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), Spacer(), Icon(Icons.chevron_right)]),
-                    const SizedBox(height: 12),
-                    if (recentScans.isEmpty)
-                      const _ActivityRow(date: '—', session: 'No scans yet', devices: '0 devices')
-                    else
-                      ...recentScans.map((scan) => _ActivityRow(date: _shortDate(scan.createdAt), session: 'Tray ${scan.trayNumber}', devices: '${scan.accepted}/${scan.total} devices')),
-                  ]),
+                  ),
                 ),
-              ],
+                const SizedBox(width: 12),
+                _ConnectionPill(linked: dashboardLinked, connecting: connectingDashboard, onTap: onConnectDashboard),
+              ]),
+              const SizedBox(height: 28),
+              const MSReveal(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Hi Deepali,', style: MS.bodyMuted), SizedBox(height: 2), Text('Ready to scan?', style: MS.display)])),
+              const SizedBox(height: 20),
+              // Current session: the one number that matters right now.
+              MSReveal(index: 1, child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                decoration: MS.card(),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Text('Current session', style: MS.label),
+                    const Spacer(),
+                    if (currentSessionDevices > 0) const MSStatusChip.verified(),
+                  ]),
+                  const SizedBox(height: 8),
+                  TweenAnimationBuilder<int>(
+                    tween: IntTween(begin: 0, end: currentSessionDevices),
+                    duration: const Duration(milliseconds: 520),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, __) => Text('$value', style: MS.metric.copyWith(fontSize: 56)),
+                  ),
+                  const Text('devices verified', style: MS.bodyMuted),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              MSReveal(index: 2, child: Row(children: [
+                Expanded(child: MSStatTile(value: '$totalDevicesScanned', label: 'Total scanned')),
+                const SizedBox(width: 12),
+                Expanded(child: MSStatTile(value: '${recentScans.length}', label: 'Recent trays')),
+              ])),
+              const SizedBox(height: 28),
+              const Text('Recent activity', style: MS.headline),
+              const SizedBox(height: 10),
+              Container(
+                decoration: MS.card(),
+                clipBehavior: Clip.antiAlias,
+                child: recentScans.isEmpty
+                    ? const Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 28), child: Column(children: [Icon(Icons.inventory_2_outlined, color: MS.ink3, size: 28), SizedBox(height: 8), Text('No scans yet', style: MS.headline), SizedBox(height: 2), Text('Scanned trays will show up here.', style: MS.caption)]))
+                    : Column(children: [
+                        for (var k = 0; k < recentScans.length; k++) ...[
+                          if (k > 0) const Divider(indent: 72),
+                          _ActivityRow(scan: recentScans[k]),
+                        ],
+                      ]),
+              ),
+            ],
+          ),
+        ),
+        // The one primary action, always in thumb reach.
+        Container(
+          decoration: const BoxDecoration(color: MS.canvas, border: Border(top: BorderSide(color: MS.line))),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: FilledButton.icon(onPressed: onScan, icon: const Icon(Icons.qr_code_scanner_rounded), label: const Text('Scan tray', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)), style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rMd)))),
             ),
           ),
-        ],
-      );
+        ),
+      ]);
+}
+
+class _ConnectionPill extends StatelessWidget {
+  const _ConnectionPill({required this.linked, required this.connecting, required this.onTap});
+  final bool linked;
+  final bool connecting;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = linked ? MS.success : MS.ink2;
+    final bg = linked ? MS.successSoft : MS.surface;
+    return Material(
+      color: bg,
+      shape: StadiumBorder(side: BorderSide(color: linked ? Colors.transparent : MS.line)),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (connecting)
+              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: MS.primary))
+            else if (linked)
+              const MSLiveDot()
+            else
+              const Icon(Icons.link_rounded, size: 16, color: MS.primary),
+            const SizedBox(width: 6),
+            Text(connecting ? 'Connecting…' : linked ? 'Laptop linked' : 'Link laptop', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: linked ? fg : MS.primary)),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 String _shortDate(DateTime date) => '${date.day} ${_monthName(date.month)}';
 String _monthName(int month) => const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
+String _time(DateTime date) {
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  return '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour < 12 ? 'AM' : 'PM'}';
+}
 
-class _InfoCard extends StatelessWidget { const _InfoCard({required this.title, required this.child}); final String title; final Widget child; @override Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)), const SizedBox(height: 10), Container(width: double.infinity, height: 76, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xffe7f3f6), borderRadius: BorderRadius.circular(8)), child: child)]); }
-class _ActivityRow extends StatelessWidget { const _ActivityRow({required this.date, required this.session, required this.devices}); final String date; final String session; final String devices; @override Widget build(BuildContext context) => Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), decoration: BoxDecoration(color: const Color(0xfffbfbfb), borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x0c000000), blurRadius: 4, offset: Offset(0, 2))]), child: Row(children: [Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), decoration: BoxDecoration(color: const Color(0xffe2f0f5), borderRadius: BorderRadius.circular(9)), child: Text(date, style: const TextStyle(color: Color(0xff27759c), fontSize: 13))), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(session, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), const Text('12:25 PM', style: TextStyle(fontSize: 11))])), Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(devices, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))))])); }
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow({required this.scan});
+  final StoredScanSummary scan;
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = scan.accepted == scan.total;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: MS.sunken, borderRadius: BorderRadius.circular(MS.rSm)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('${scan.createdAt.day}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.05, color: MS.ink)),
+            Text(_monthName(scan.createdAt.month), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: MS.ink2)),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Tray ${scan.trayNumber}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: MS.ink)),
+          const SizedBox(height: 2),
+          Text('${_shortDate(scan.createdAt)} · ${_time(scan.createdAt)}', style: MS.caption),
+        ])),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${scan.accepted}/${scan.total}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: MS.ink, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(height: 4),
+          complete ? const MSStatusChip.verified() : const MSStatusChip.review(),
+        ]),
+      ]),
+    );
+  }
+}
+
 class _ReviewBottomAction extends StatelessWidget {
   const _ReviewBottomAction({required this.onNextTray});
   final VoidCallback onNextTray;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: onNextTray,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Scan next tray', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(color: MS.canvas, border: Border(top: BorderSide(color: MS.line))),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: FilledButton.icon(
+                onPressed: onNextTray,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Scan next tray', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rMd))),
+              ),
             ),
           ),
         ),
       );
-}
-
-class _WireMetric extends StatelessWidget {
-  const _WireMetric({required this.value, required this.label});
-  final String value;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Column(children: [Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 28), decoration: BoxDecoration(color: const Color(0xffdedede), borderRadius: BorderRadius.circular(8)), child: Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w600))), const SizedBox(height: 8), Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14))]);
-}
-
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.date, required this.devices});
-  final String date;
-  final String devices;
-  @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 20), child: Row(children: [Expanded(child: Text(date, style: const TextStyle(fontSize: 14))), Text(devices, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))]));
 }
 
 class CapturePage extends StatefulWidget {
@@ -386,6 +488,7 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
   Future<void> capture() async {
     final activeController = controller;
     if (activeController == null || !activeController.value.isInitialized || activeController.value.isTakingPicture) return;
+    HapticFeedback.mediumImpact();
     XFile photo;
     try {
       photo = await activeController.takePicture();
@@ -404,21 +507,28 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
 
   Future<void> liveScan() async {
     if (processing) return;
-    final layout = await showDialog<_LiveLayout>(
+    const layouts = [
+      _LiveLayout(rows: 3, columns: 5, label: '15 devices', detail: '3 × 5'),
+      _LiveLayout(rows: 4, columns: 6, label: '24 devices', detail: '4 × 6'),
+      _LiveLayout(rows: 4, columns: 16, label: '64 devices', detail: '4 × 16'),
+      _LiveLayout(rows: 8, columns: 14, label: '112 devices', detail: '8 × 14'),
+    ];
+    final layout = await showModalBottomSheet<_LiveLayout>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Choose tray layout'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _LiveLayoutTile(layout: const _LiveLayout(rows: 3, columns: 5, label: '15 devices', detail: '3 × 5'), onTap: () => Navigator.pop(context, const _LiveLayout(rows: 3, columns: 5, label: '15 devices', detail: '3 × 5'))),
-            const SizedBox(height: 10),
-            _LiveLayoutTile(layout: const _LiveLayout(rows: 4, columns: 6, label: '24 devices', detail: '4 × 6'), onTap: () => Navigator.pop(context, const _LiveLayout(rows: 4, columns: 6, label: '24 devices', detail: '4 × 6'))),
-            const SizedBox(height: 10),
-            _LiveLayoutTile(layout: const _LiveLayout(rows: 4, columns: 16, label: '64 devices', detail: '4 × 16'), onTap: () => Navigator.pop(context, const _LiveLayout(rows: 4, columns: 16, label: '64 devices', detail: '4 × 16'))),
-            const SizedBox(height: 10),
-            _LiveLayoutTile(layout: const _LiveLayout(rows: 8, columns: 14, label: '112 devices', detail: '8 × 14'), onTap: () => Navigator.pop(context, const _LiveLayout(rows: 8, columns: 14, label: '112 devices', detail: '8 × 14'))),
-          ],
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Choose tray layout', style: MS.title),
+            const SizedBox(height: 4),
+            const Text('Live scan reads every slot for five seconds.', style: MS.bodyMuted),
+            const SizedBox(height: 16),
+            for (final item in layouts) ...[
+              _LiveLayoutTile(layout: item, onTap: () => Navigator.pop(context, item)),
+              const SizedBox(height: 8),
+            ],
+          ]),
         ),
       ),
     );
@@ -452,31 +562,65 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xff101820),
-        body: processing
-            ? const _ProcessingView()
-            : Stack(fit: StackFit.expand, children: [
-                _CameraPreview(controller: controller, error: cameraError),
-                const Positioned(top: 0, left: 0, right: 0, child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(22, 12, 22, 0), child: Text('Fit the tray or device inside the guide', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 5)]))))),
-                Positioned(top: 66, left: 0, right: 0, child: Center(child: FilledButton.icon(onPressed: liveScan, icon: const Icon(Icons.document_scanner_outlined), label: const Text('Live scan'), style: FilledButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white)))),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 18),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        _CaptureIconButton(icon: Icons.arrow_back_rounded, label: 'Back', onPressed: () => Navigator.of(context).pop()),
-                        _ShutterButton(enabled: controller?.value.isInitialized == true, onPressed: capture),
-                        _CaptureIconButton(icon: Icons.photo_library_outlined, label: 'Library', onPressed: choosePhoto),
-                      ]),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: processing ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: processing ? MS.canvas : Colors.black,
+          body: processing
+              ? const _ProcessingView()
+              : Stack(fit: StackFit.expand, children: [
+                  _CameraPreview(controller: controller, error: cameraError),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Row(children: [
+                          _GlassIconButton(icon: Icons.close_rounded, tooltip: 'Close', onPressed: () => Navigator.of(context).pop()),
+                          const Spacer(),
+                          const _GlassPill(child: Text('Fit the tray inside the frame', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+                          const Spacer(),
+                          const SizedBox(width: 44),
+                        ]),
+                      ),
                     ),
                   ),
-                ),
-              ]),
+                  Positioned(
+                    left: 24,
+                    right: 24,
+                    bottom: 0,
+                    child: SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          _CaptureIconButton(icon: Icons.photo_library_outlined, label: 'Library', onPressed: choosePhoto),
+                          _ShutterButton(enabled: controller?.value.isInitialized == true, onPressed: capture),
+                          _CaptureIconButton(icon: Icons.document_scanner_outlined, label: 'Live', onPressed: liveScan),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
+        ),
       );
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: const Color(0x8c1b1b1d), borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x26ffffff))), child: child);
+}
+
+class _GlassIconButton extends StatelessWidget {
+  const _GlassIconButton({required this.icon, required this.tooltip, required this.onPressed});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => IconButton(onPressed: onPressed, tooltip: tooltip, icon: Icon(icon, size: 22), style: IconButton.styleFrom(backgroundColor: const Color(0x8c1b1b1d), foregroundColor: Colors.white, minimumSize: const Size(44, 44), side: const BorderSide(color: Color(0x26ffffff))));
 }
 
 class _LiveLayout {
@@ -493,19 +637,23 @@ class _LiveLayoutTile extends StatelessWidget {
   const _LiveLayoutTile({required this.layout, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xffedf5f8), borderRadius: BorderRadius.circular(14)),
-          child: Row(children: [
-            const Icon(Icons.grid_view_rounded, color: Color(0xff23739a), size: 28),
-            const SizedBox(width: 14),
-            Expanded(child: Text(layout.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-            Text(layout.detail, style: const TextStyle(color: Color(0xff52606d), fontWeight: FontWeight.w600)),
-          ]),
+  Widget build(BuildContext context) => Material(
+        color: MS.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rMd), side: const BorderSide(color: MS.line)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rMd)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            child: Row(children: [
+              Container(width: 40, height: 40, decoration: BoxDecoration(color: MS.primarySoft, borderRadius: BorderRadius.circular(MS.rSm)), child: const Icon(Icons.grid_view_rounded, color: MS.primary, size: 20)),
+              const SizedBox(width: 14),
+              Expanded(child: Text(layout.label, style: MS.headline)),
+              Text(layout.detail, style: const TextStyle(color: MS.ink2, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right_rounded, color: MS.ink3),
+            ]),
+          ),
         ),
       );
 }
@@ -516,13 +664,22 @@ class _ShutterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 86,
-        height: 86,
-        child: FilledButton(
-          onPressed: enabled ? onPressed : null,
-          style: FilledButton.styleFrom(backgroundColor: Colors.white, disabledBackgroundColor: Colors.white54, foregroundColor: const Color(0xff101820), padding: EdgeInsets.zero, shape: const CircleBorder(), side: const BorderSide(color: Colors.white, width: 4)),
-          child: const Icon(Icons.camera_alt_rounded, size: 34),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Capture tray',
+        child: GestureDetector(
+          onTap: enabled ? onPressed : null,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: enabled ? 1 : 0.45,
+            child: Container(
+              width: 80,
+              height: 80,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+              child: const DecoratedBox(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+            ),
+          ),
         ),
       );
 }
@@ -535,11 +692,11 @@ class _CaptureIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 76,
+        width: 72,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          IconButton.filledTonal(onPressed: onPressed, icon: Icon(icon, size: 25), style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white, minimumSize: const Size(52, 52), padding: EdgeInsets.zero)),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, shadows: [Shadow(blurRadius: 4)])),
+          IconButton(onPressed: onPressed, tooltip: label, icon: Icon(icon, size: 22), style: IconButton.styleFrom(backgroundColor: const Color(0x8c1b1b1d), foregroundColor: Colors.white, minimumSize: const Size(52, 52), side: const BorderSide(color: Color(0x26ffffff)))),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
         ]),
       );
 }
@@ -568,18 +725,18 @@ class _CameraMessage extends StatelessWidget {
   final String detail;
   @override
   Widget build(BuildContext context) => Container(
-        color: const Color(0xff202331),
+        color: MS.ink,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: Colors.white70, size: 44),
-                const SizedBox(height: 12),
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.35)),
+                Icon(icon, color: const Color(0xffa1a1a8), size: 40),
+                const SizedBox(height: 14),
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xffa1a1a8), height: 1.4)),
               ],
             ),
           ),
@@ -587,12 +744,23 @@ class _CameraMessage extends StatelessWidget {
       );
 }
 
+/// Corner brackets, like the logo's viewfinder, with the outside dimmed.
 class _TrayGuidePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2;
-    final rect = RRect.fromRectAndRadius(Rect.fromLTWH(size.width * .1, size.height * .12, size.width * .8, size.height * .68), const Radius.circular(14));
-    canvas.drawRRect(rect, paint);
+    final rect = Rect.fromLTWH(size.width * .08, size.height * .16, size.width * .84, size.height * .6);
+    final frame = RRect.fromRectAndRadius(rect, const Radius.circular(20));
+    canvas.drawPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), Path()..addRRect(frame)), Paint()..color = const Color(0x661b1b1d));
+    final paint = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round;
+    const arm = 34.0, r = 20.0;
+    for (final (corner, dx, dy) in [(rect.topLeft, 1.0, 1.0), (rect.topRight, -1.0, 1.0), (rect.bottomLeft, 1.0, -1.0), (rect.bottomRight, -1.0, -1.0)]) {
+      final path = Path()
+        ..moveTo(corner.dx, corner.dy + dy * arm)
+        ..lineTo(corner.dx, corner.dy + dy * r)
+        ..arcToPoint(Offset(corner.dx + dx * r, corner.dy), radius: const Radius.circular(r), clockwise: dx * dy > 0)
+        ..lineTo(corner.dx + dx * arm, corner.dy);
+      canvas.drawPath(path, paint);
+    }
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
@@ -620,7 +788,7 @@ class _ProcessingViewState extends State<_ProcessingView> with SingleTickerProvi
   @override
   void initState() {
     super.initState();
-    _scanController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+    _scanController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
     _messageTimer = Timer.periodic(const Duration(milliseconds: 1450), (_) {
       if (mounted) setState(() => _messageIndex = (_messageIndex + 1) % _messages.length);
     });
@@ -634,35 +802,44 @@ class _ProcessingViewState extends State<_ProcessingView> with SingleTickerProvi
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            AnimatedBuilder(
-              animation: _scanController,
-              builder: (_, __) => Container(
-                width: 188,
-                height: 188,
-                decoration: BoxDecoration(color: const Color(0xffeef7fa), borderRadius: BorderRadius.circular(28)),
-                child: Stack(alignment: Alignment.center, children: [
-                  const Icon(Icons.document_scanner_outlined, size: 76, color: Color(0xff2d679d)),
-                  Positioned(
-                    top: 22 + (_scanController.value * 128),
-                    left: 22,
-                    right: 22,
-                    child: Container(height: 3, decoration: BoxDecoration(color: const Color(0xff80c900), borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(color: Color(0x5580c900), blurRadius: 8)])),
-                  ),
-                ]),
+  Widget build(BuildContext context) => SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              AnimatedBuilder(
+                animation: _scanController,
+                builder: (_, __) => Container(
+                  width: 176,
+                  height: 176,
+                  decoration: MS.card(),
+                  child: Stack(alignment: Alignment.center, children: [
+                    // a 3 × 5 tray of slots, filling in as the line passes
+                    Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: GridView.count(crossAxisCount: 3, mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: 1.45, physics: const NeverScrollableScrollPhysics(), children: List.generate(15, (k) {
+                        final lit = (k ~/ 3) / 4 <= Curves.easeInOut.transform(_scanController.value);
+                        return AnimatedContainer(duration: const Duration(milliseconds: 180), decoration: BoxDecoration(color: lit ? MS.primarySoft : MS.sunken, borderRadius: BorderRadius.circular(4), border: Border.all(color: lit ? MS.primary.withValues(alpha: .35) : Colors.transparent)));
+                      })),
+                    ),
+                    Positioned(
+                      top: 22 + Curves.easeInOut.transform(_scanController.value) * 130,
+                      left: 18,
+                      right: 18,
+                      child: Container(height: 2, decoration: BoxDecoration(color: MS.primary, borderRadius: BorderRadius.circular(2))),
+                    ),
+                  ]),
+                ),
               ),
-            ),
-            const SizedBox(height: 26),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: Text(_messages[_messageIndex], key: ValueKey(_messageIndex), textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 10),
-            const Text('This may take a few seconds while each region is checked.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xff505565), height: 1.35)),
-          ]),
+              const SizedBox(height: 28),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Text(_messages[_messageIndex], key: ValueKey(_messageIndex), textAlign: TextAlign.center, style: MS.title.copyWith(fontSize: 20)),
+              ),
+              const SizedBox(height: 8),
+              const Text('This takes a few seconds while each region is checked.', textAlign: TextAlign.center, style: MS.bodyMuted),
+            ]),
+          ),
         ),
       );
 }
@@ -673,23 +850,17 @@ class _ScanPreview extends StatelessWidget {
   final List<DemoCell> cells;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Scanned image', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox(
-            height: 230,
-            width: double.infinity,
-            child: Stack(fit: StackFit.expand, children: [
-              Image.file(File(imagePath), fit: BoxFit.fill, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xffeeeeee), child: Center(child: Text('Scanned image unavailable')))),
-              IgnorePointer(child: CustomPaint(painter: _DetectionBoxPainter(cells))),
-            ]),
-          ),
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(MS.rLg),
+        child: SizedBox(
+          height: 220,
+          width: double.infinity,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.file(File(imagePath), fit: BoxFit.fill, errorBuilder: (_, __, ___) => const ColoredBox(color: MS.sunken, child: Center(child: Text('Scanned image unavailable', style: MS.bodyMuted)))),
+            IgnorePointer(child: CustomPaint(painter: _DetectionBoxPainter(cells))),
+          ]),
         ),
-        const SizedBox(height: 6),
-        const Text('Colored boxes mark barcode/OCR regions used for the results below.', style: TextStyle(fontSize: 12, color: Color(0xff606575))),
-      ]);
+      );
 }
 
 class _DetectionBoxPainter extends CustomPainter {
@@ -699,15 +870,16 @@ class _DetectionBoxPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (final cell in cells) {
+      // Brighter tints of the status colors, so boxes read over a photo.
       final color = switch (cell.status) {
-        CellStatus.accepted => const Color(0xff25a55f),
-        CellStatus.review => const Color(0xffffb400),
-        CellStatus.retake => const Color(0xffef5a60),
+        CellStatus.accepted => const Color(0xff2fb46e),
+        CellStatus.review => const Color(0xffe89a1c),
+        CellStatus.retake => const Color(0xffe5484d),
       };
       final paint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.5;
       for (final box in cell.boxes) {
         final rect = Rect.fromLTWH(box.x * size.width, box.y * size.height, box.width * size.width, box.height * size.height);
-        canvas.drawRect(rect, paint);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), paint);
       }
     }
   }
@@ -737,36 +909,39 @@ class _ReviewPageState extends State<ReviewPage> {
     final accepted = widget.cells.where((cell) => cell.status == CellStatus.accepted).length;
     final unresolved = widget.cells.length - accepted;
     return Scaffold(
-      appBar: AppBar(title: Text('Tray ${widget.trayNumber}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), leading: const BackButton()),
-      body: ListView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 24), children: [
+      appBar: AppBar(title: Text('Tray ${widget.trayNumber}'), leading: const BackButton()),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
         _ScanPreview(imagePath: widget.imagePath, cells: widget.cells),
         const SizedBox(height: 8),
-        Text('Vision found ${widget.uniqueBarcodeCount} unique barcode${widget.uniqueBarcodeCount == 1 ? '' : 's'} across ${widget.rawBarcodeCount} scan passes.', style: const TextStyle(fontSize: 12, color: Color(0xff606575))),
-        const SizedBox(height: 18),
-        ExpansionPanelList.radio(
-          initialOpenPanelValue: widget.trayNumber,
-          elevation: 0,
-          expandedHeaderPadding: EdgeInsets.zero,
-          dividerColor: const Color(0xffe3e3e3),
-          children: [
-            _trayPanel(widget.trayNumber, 'Tray ${widget.trayNumber}', widget.cells, accepted, unresolved, onRescan: widget.onRescan),
-          ],
+        Text('${widget.uniqueBarcodeCount} unique barcode${widget.uniqueBarcodeCount == 1 ? '' : 's'} across ${widget.rawBarcodeCount} scan passes. Boxes mark the regions used.', style: MS.caption),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: MSStatTile(value: '$accepted', label: 'Verified', tone: MS.success)),
+          const SizedBox(width: 12),
+          Expanded(child: MSStatTile(value: '$unresolved', label: 'Need review', tone: unresolved == 0 ? MS.ink3 : MS.warning)),
+        ]),
+        const SizedBox(height: 24),
+        Row(children: [
+          const Text('Slots', style: MS.headline),
+          const Spacer(),
+          TextButton.icon(onPressed: widget.onRescan, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Re-scan tray'), style: TextButton.styleFrom(foregroundColor: MS.danger)),
+        ]),
+        const SizedBox(height: 8),
+        GridView.count(
+          crossAxisCount: _gridColumns(widget.cells),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 1.05,
+          children: widget.cells.map((cell) => _HiFiReviewCell(cell: cell, onTap: () => _showCellDetails(context, cell))).toList(),
         ),
+        const SizedBox(height: 10),
+        const Text('Tap a slot to see why it was accepted, or to correct it.', style: MS.caption, textAlign: TextAlign.center),
       ]),
       bottomNavigationBar: _ReviewBottomAction(onNextTray: widget.onNextTray),
     );
   }
-
-  ExpansionPanelRadio _trayPanel(int value, String label, List<DemoCell> trayCells, int accepted, int unresolved, {VoidCallback? onRescan}) => ExpansionPanelRadio(
-        value: value,
-        canTapOnHeader: true,
-        headerBuilder: (_, isExpanded) => SizedBox(height: 68, child: Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
-        body: Padding(padding: const EdgeInsets.only(bottom: 24), child: Column(children: [
-          GridView.count(crossAxisCount: _gridColumns(trayCells), shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 12, mainAxisSpacing: 14, childAspectRatio: 1.28, children: trayCells.map((cell) => _HiFiReviewCell(cell: cell, onTap: () => _showCellDetails(context, cell))).toList()),
-          const SizedBox(height: 18),
-          Row(children: [Expanded(child: _ReviewSummary(label: 'Successful', value: '$accepted', color: const Color(0xffdff0df))), const SizedBox(width: 10), Expanded(child: _ReviewSummary(label: 'Error', value: '$unresolved', color: const Color(0xfffff2c8))), const SizedBox(width: 12), SizedBox(width: 112, height: 48, child: FilledButton(onPressed: onRescan, style: FilledButton.styleFrom(backgroundColor: const Color(0xffef5a60), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), child: const Text('Re-scan', style: TextStyle(fontWeight: FontWeight.w700))))]),
-        ])),
-      );
 
   int _gridColumns(List<DemoCell> trayCells) {
     final columns = trayCells.map((cell) => RegExp(r'C(\d+)$').firstMatch(cell.position)?.group(1)).whereType<String>().map(int.parse).fold<int>(0, (max, value) => value > max ? value : max);
@@ -774,11 +949,41 @@ class _ReviewPageState extends State<ReviewPage> {
     return trayCells.length.clamp(1, 4);
   }
 
-  void _showCellDetails(BuildContext context, DemoCell cell) => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (_) => Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(cell.position, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)), const SizedBox(height: 8), Text(cell.reason, style: const TextStyle(color: Color(0xff505565))), const SizedBox(height: 18), Text(cell.imei ?? 'No detected value', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)), const SizedBox(height: 18), Row(children: [Expanded(child: OutlinedButton(onPressed: () async { Navigator.pop(context); await _editCell(cell); }, child: const Text('Correct value'))), const SizedBox(width: 10), Expanded(child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(cell.status == CellStatus.accepted ? 'Close' : 'Retake')))])])));
+  void _showCellDetails(BuildContext context, DemoCell cell) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text(cell.position, style: MS.title),
+                const SizedBox(width: 10),
+                _chipFor(cell.status),
+              ]),
+              const SizedBox(height: 6),
+              Text(cell.reason, style: MS.bodyMuted),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(color: MS.sunken, borderRadius: BorderRadius.circular(MS.rMd)),
+                child: Text(cell.imei ?? 'No detected value', style: cell.imei == null ? MS.bodyMuted : MS.imei.copyWith(fontSize: 20, letterSpacing: 1)),
+              ),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () async { Navigator.pop(context); await _editCell(cell); }, child: const Text('Correct value'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(cell.status == CellStatus.accepted ? 'Done' : 'Retake'))),
+              ]),
+            ]),
+          ),
+        ),
+      );
 
   Future<void> _editCell(DemoCell cell) async {
     final controller = TextEditingController(text: cell.imei ?? '');
-    final value = await showDialog<String>(context: context, builder: (_) => AlertDialog(title: Text('Correct ${cell.position}'), content: TextField(controller: controller, autofocus: true, keyboardType: TextInputType.number, maxLength: 15, decoration: const InputDecoration(labelText: '15-digit value')), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save'))]));
+    final value = await showDialog<String>(context: context, builder: (_) => AlertDialog(title: Text('Correct ${cell.position}'), content: TextField(controller: controller, autofocus: true, keyboardType: TextInputType.number, maxLength: 15, style: MS.imei.copyWith(fontSize: 18, letterSpacing: 1), decoration: const InputDecoration(labelText: '15-digit IMEI')), actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save'))]));
     controller.dispose();
     final digits = value?.replaceAll(RegExp(r'\D'), '') ?? '';
     if (digits.length != 15 || !mounted) return;
@@ -788,6 +993,12 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 }
 
+Widget _chipFor(CellStatus status) => switch (status) {
+      CellStatus.accepted => const MSStatusChip.verified(),
+      CellStatus.review => const MSStatusChip.review(),
+      CellStatus.retake => const MSStatusChip.retake(),
+    };
+
 class _HiFiReviewCell extends StatelessWidget {
   const _HiFiReviewCell({required this.cell, required this.onTap});
   final DemoCell cell;
@@ -795,44 +1006,34 @@ class _HiFiReviewCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accepted = cell.status == CellStatus.accepted;
-    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(7), child: Container(decoration: BoxDecoration(color: accepted ? const Color(0xfff4f4f4) : const Color(0xfffff4c9), borderRadius: BorderRadius.circular(7)), child: Column(children: [Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 6), decoration: const BoxDecoration(color: Color(0xffe1eff4), borderRadius: BorderRadius.vertical(top: Radius.circular(7))), child: Text(cell.position, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xff247aa0), fontSize: 13))), Expanded(child: Center(child: Text(accepted ? cell.imei ?? '—' : 'Not Detected', textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accepted ? Colors.black : const Color(0xffbd8c00)))))])));
+    final (fg, bg, icon) = switch (cell.status) {
+      CellStatus.accepted => (MS.success, MS.surface, Icons.check_circle_rounded),
+      CellStatus.review => (MS.warning, MS.warningSoft, Icons.error_rounded),
+      CellStatus.retake => (MS.danger, MS.dangerSoft, Icons.replay_circle_filled_rounded),
+    };
+    final imei = cell.imei;
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rSm), side: BorderSide(color: cell.status == CellStatus.accepted ? MS.line : fg.withValues(alpha: .28))),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MS.rSm)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(cell.position, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: MS.ink2))),
+              Icon(icon, size: 13, color: fg),
+            ]),
+            const Spacer(),
+            // IMEI split 8 + 7 so it fits narrow slots without ellipsis
+            if (imei != null && cell.status == CellStatus.accepted)
+              Text(imei.length == 15 ? '${imei.substring(0, 8)}\n${imei.substring(8)}' : imei, maxLines: 2, style: MS.imei.copyWith(fontSize: 10, height: 1.25))
+            else
+              Text(cell.status == CellStatus.review ? 'Review' : 'Retake', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          ]),
+        ),
+      ),
+    );
   }
-}
-
-class _ReviewSummary extends StatelessWidget { const _ReviewSummary({required this.label, required this.value, required this.color}); final String label; final String value; final Color color; @override Widget build(BuildContext context) => Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)), child: Row(children: [Expanded(child: Text(label, style: const TextStyle(fontSize: 13))), Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))])); }
-class _CollapsedTray extends StatelessWidget { const _CollapsedTray({required this.label}); final String label; @override Widget build(BuildContext context) => Container(height: 68, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xffe4e4e4)))), child: Row(children: [Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)), const Spacer(), const Icon(Icons.keyboard_arrow_down)])); }
-
-class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 28), children: [const Text('Batches', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)), const SizedBox(height: 6), const Text('Recent tray scans and sync status.', style: TextStyle(color: Color(0xff505565))), const SizedBox(height: 24), const _BatchRow(tray: 'TRAY-024', time: 'Today, 10:42 AM', detail: '15 of 15 verified', state: 'Synced'), const SizedBox(height: 8), const _BatchRow(tray: 'TRAY-023', time: 'Today, 10:18 AM', detail: '14 verified · 1 review', state: 'Review', warning: true), const SizedBox(height: 8), const _BatchRow(tray: 'TRAY-022', time: 'Today, 9:51 AM', detail: '15 of 15 verified', state: 'Synced')]);
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: Color(0xff606575)));
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, this.warning = false});
-  final String label;
-  final String value;
-  final bool warning;
-  @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.fromLTRB(12, 14, 12, 12), decoration: BoxDecoration(color: warning ? const Color(0xfffff3d8) : Colors.white, borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: warning ? const Color(0xff9a6500) : const Color(0xff252937))), const SizedBox(height: 3), Text(label, style: const TextStyle(fontSize: 11, color: Color(0xff606575)))]));
-}
-
-class _BatchRow extends StatelessWidget {
-  const _BatchRow({required this.tray, required this.time, required this.detail, required this.state, this.warning = false});
-  final String tray;
-  final String time;
-  final String detail;
-  final String state;
-  final bool warning;
-  @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: Row(children: [Icon(warning ? Icons.warning_amber_rounded : Icons.check_circle_outline, color: warning ? const Color(0xff9a6500) : const Color(0xff177245)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tray, style: const TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 3), Text('$detail · $time', style: const TextStyle(color: Color(0xff606575), fontSize: 12))])), Text(state, style: TextStyle(color: warning ? const Color(0xff9a6500) : const Color(0xff177245), fontWeight: FontWeight.w700, fontSize: 12))]));
 }
